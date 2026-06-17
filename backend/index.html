@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Shrus Eternity — Live Order Ledger</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#161420;
+    --surface:#1e1b2b;
+    --surface-2:#262236;
+    --hairline:#3a3548;
+    --ink:#f3eee7;
+    --muted:#a79fc0;
+    --gold:#d4a24c;
+    --wine:#c4546a;
+    --moss:#7fae7a;
+    --font-display:'Fraunces', serif;
+    --font-body:'Inter', sans-serif;
+    --font-mono:'IBM Plex Mono', monospace;
+  }
+
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; padding:0; }
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:var(--font-body);
+    min-height:100vh;
+  }
+
+  *:focus-visible{ outline:2px solid var(--gold); outline-offset:2px; }
+
+  .shell{ max-width:1280px; margin:0 auto; }
+
+  /* ---- topbar ---- */
+  .topbar{
+    display:flex; justify-content:space-between; align-items:flex-end;
+    flex-wrap:wrap; gap:16px;
+    padding:28px 32px 18px; border-bottom:1px solid var(--hairline);
+  }
+  .brand-eyebrow{
+    font-size:11px; letter-spacing:.16em; text-transform:uppercase; color:var(--muted);
+  }
+  .brand-name{ font-family:var(--font-display); font-size:28px; font-weight:600; margin:4px 0 6px; }
+  .brand-sub{ font-family:var(--font-mono); font-size:12px; color:var(--muted); }
+
+  .status-cluster{ display:flex; align-items:center; gap:16px; font-family:var(--font-mono); font-size:12px; color:var(--muted); }
+  .status-dot{ width:8px; height:8px; border-radius:50%; background:var(--moss); box-shadow:0 0 0 3px rgba(127,174,122,0.15); display:inline-block; margin-right:8px; }
+  .status-dot.is-error{ background:var(--wine); box-shadow:0 0 0 3px rgba(196,84,106,0.18); }
+  .refresh-btn{
+    background:none; border:1px solid var(--hairline); color:var(--ink);
+    font-family:var(--font-body); font-size:12px; letter-spacing:.04em;
+    padding:7px 14px; border-radius:3px; cursor:pointer;
+  }
+  .refresh-btn:hover{ border-color:var(--gold); color:var(--gold); }
+
+  /* ---- range tabs ---- */
+  .ranges{ display:flex; padding:0 32px; border-bottom:1px solid var(--hairline); overflow-x:auto; }
+  .range-tab{
+    font-family:var(--font-body); font-size:13px; letter-spacing:.03em; color:var(--muted);
+    padding:14px 18px; cursor:pointer; background:none; border:none;
+    border-bottom:2px solid transparent; white-space:nowrap;
+  }
+  .range-tab.active{ color:var(--ink); border-bottom-color:var(--gold); }
+  .range-tab:hover{ color:var(--ink); }
+
+  /* ---- ledger strip (signature element) ---- */
+  .ledger{
+    display:flex; flex-wrap:wrap; padding:22px 32px; gap:0;
+    border-bottom:1px solid var(--hairline); background:var(--surface);
+  }
+  .ledger-item{ flex:1 1 130px; padding:0 22px; border-left:1px solid var(--hairline); }
+  .ledger-item:first-child{ border-left:none; padding-left:0; }
+  .ledger-item__label{
+    display:block; font-size:10.5px; letter-spacing:.12em; text-transform:uppercase;
+    color:var(--muted); margin-bottom:6px;
+  }
+  .ledger-item__value{ display:block; font-family:var(--font-mono); font-size:25px; font-weight:500; color:var(--ink); }
+  .ledger-item__value.is-wine{ color:var(--wine); }
+  .ledger-item__value.is-gold{ color:var(--gold); }
+  .ledger-item__value.is-moss{ color:var(--moss); }
+
+  /* ---- main grid ---- */
+  .grid{ display:grid; grid-template-columns:300px 1fr; gap:24px; padding:24px 32px; align-items:start; }
+  @media (max-width:900px){ .grid{ grid-template-columns:1fr; } }
+
+  .mix-panel{ background:var(--surface); border:1px solid var(--hairline); padding:18px 20px; margin-bottom:18px; }
+  .mix-panel__title{ font-size:11px; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); margin-bottom:14px; }
+  .mix-bar{ display:flex; height:10px; border-radius:2px; overflow:hidden; margin-bottom:12px; background:var(--surface-2); }
+  .mix-bar__seg{ height:100%; }
+  .mix-legend{ display:flex; flex-direction:column; gap:7px; font-family:var(--font-mono); font-size:12px; }
+  .mix-legend__row{ display:flex; justify-content:space-between; }
+  .mix-legend__name{ display:flex; align-items:center; }
+  .mix-legend__dot{ width:8px; height:8px; display:inline-block; margin-right:8px; border-radius:2px; }
+
+  .orders-panel{ background:var(--surface); border:1px solid var(--hairline); padding:18px 20px; }
+  .filters{ display:flex; gap:10px; margin-bottom:14px; flex-wrap:wrap; }
+  .search-input{
+    background:var(--surface-2); border:1px solid var(--hairline); color:var(--ink);
+    padding:9px 12px; font-family:var(--font-body); font-size:13px; flex:1 1 220px; border-radius:3px;
+  }
+  .filter-select{
+    background:var(--surface-2); border:1px solid var(--hairline); color:var(--ink);
+    padding:9px 10px; font-family:var(--font-body); font-size:13px; border-radius:3px;
+  }
+  .table-wrap{ overflow-x:auto; }
+  table{ width:100%; border-collapse:collapse; font-family:var(--font-mono); font-size:13px; }
+  thead th{
+    text-align:left; font-family:var(--font-body); font-size:10.5px; letter-spacing:.08em;
+    text-transform:uppercase; color:var(--muted); font-weight:500;
+    padding:10px 12px; border-bottom:1px solid var(--hairline); white-space:nowrap;
+  }
+  tbody td{ padding:10px 12px; border-bottom:1px solid var(--hairline); white-space:nowrap; }
+  tbody tr:hover{ background:var(--surface-2); }
+  .empty-row td{ text-align:center; color:var(--muted); font-family:var(--font-body); padding:32px 12px; }
+  .table-note{ font-family:var(--font-body); font-size:11.5px; color:var(--muted); margin-top:10px; }
+
+  .pill{
+    display:inline-flex; align-items:center; padding:3px 9px; border-radius:2px;
+    font-family:var(--font-body); font-size:11px; letter-spacing:.02em; text-transform:uppercase;
+  }
+  .pill::before{ content:''; width:6px; height:6px; border-radius:50%; margin-right:6px; }
+  .pill--wine{ color:var(--wine); background:rgba(196,84,106,0.12); }
+  .pill--wine::before{ background:var(--wine); }
+  .pill--gold{ color:var(--gold); background:rgba(212,162,76,0.12); }
+  .pill--gold::before{ background:var(--gold); }
+  .pill--moss{ color:var(--moss); background:rgba(127,174,122,0.12); }
+  .pill--moss::before{ background:var(--moss); }
+
+  .banner{ margin:16px 32px; padding:14px 18px; border:1px solid var(--hairline); background:var(--surface); font-size:13px; border-radius:3px; }
+  .banner--error{ border-color:var(--wine); color:var(--wine); }
+  .banner code{ font-family:var(--font-mono); background:var(--surface-2); padding:2px 6px; border-radius:2px; color:var(--ink); }
+  .banner a{ color:var(--gold); }
+
+  .foot{ padding:16px 32px 28px; font-size:11px; color:var(--muted); border-top:1px solid var(--hairline); }
+
+  [hidden]{ display:none !important; }
+
+  @media (prefers-reduced-motion:no-preference){
+    .fade-in{ animation:fadeIn .25s ease; }
+  }
+  @keyframes fadeIn{ from{ opacity:0; } to{ opacity:1; } }
+</style>
+</head>
+<body>
+
+<div class="shell">
+  <header class="topbar">
+    <div>
+      <div class="brand-eyebrow">Live Order Ledger</div>
+      <div class="brand-name">Shrus Eternity</div>
+      <div class="brand-sub" id="store-domain">—</div>
+    </div>
+    <div class="status-cluster">
+      <span><span class="status-dot" id="status-dot"></span><span id="status-text">Connecting…</span></span>
+      <button class="refresh-btn" id="refresh-btn" type="button">Refresh now</button>
+    </div>
+  </header>
+
+  <nav class="ranges" id="range-tabs">
+    <button class="range-tab active" data-range="today">Today</button>
+    <button class="range-tab" data-range="yesterday">Yesterday</button>
+    <button class="range-tab" data-range="7days">Last 7 days</button>
+    <button class="range-tab" data-range="30days">Last 30 days</button>
+    <button class="range-tab" data-range="all">All</button>
+  </nav>
+
+  <div id="setup-banner" class="banner" hidden>
+    <strong>One-time setup:</strong> open <code>index.html</code> and set <code>backendUrl</code>
+    in the <code>CONFIG</code> block at the bottom of the file to your Railway URL
+    (e.g. <code>https://your-app.up.railway.app</code>), then redeploy to GitHub Pages.
+  </div>
+
+  <div id="error-banner" class="banner banner--error" hidden></div>
+
+  <section class="ledger" id="ledger-strip"></section>
+
+  <main class="grid">
+    <aside>
+      <div class="mix-panel">
+        <div class="mix-panel__title">Fulfillment mix</div>
+        <div class="mix-bar" id="fulfillment-bar"></div>
+        <div class="mix-legend" id="fulfillment-legend"></div>
+      </div>
+      <div class="mix-panel">
+        <div class="mix-panel__title">Payment mix</div>
+        <div class="mix-bar" id="payment-bar"></div>
+        <div class="mix-legend" id="payment-legend"></div>
+      </div>
+    </aside>
+
+    <section class="orders-panel">
+      <div class="filters">
+        <input class="search-input" id="search-input" type="text" placeholder="Search order # or customer…" />
+        <select class="filter-select" id="fulfillment-filter">
+          <option value="all">All fulfillment</option>
+          <option value="unfulfilled">Unfulfilled</option>
+          <option value="partial">Partial</option>
+          <option value="fulfilled">Fulfilled</option>
+        </select>
+        <select class="filter-select" id="payment-filter">
+          <option value="all">All payment</option>
+          <option value="paid">Paid</option>
+          <option value="pending">Pending</option>
+          <option value="refunded">Refunded</option>
+        </select>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Order #</th>
+              <th>Date / time (IST)</th>
+              <th>Customer</th>
+              <th>Items</th>
+              <th>Total</th>
+              <th>Payment</th>
+              <th>Fulfillment</th>
+              <th>Channel</th>
+            </tr>
+          </thead>
+          <tbody id="orders-tbody"></tbody>
+        </table>
+      </div>
+      <div class="table-note" id="table-note"></div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    Auto-refreshes every 60s from Shopify Admin API. Date ranges follow IST business days.
+  </footer>
+</div>
+
+<script>
+/* =========================================================================
+   CONFIG — edit this block for your setup, then redeploy to GitHub Pages.
+   ========================================================================= */
+const CONFIG = {
+  stores: [
+    {
+      key: 'shrus-eternity-2',
+      label: 'Shrus Eternity',
+      domain: 'shruseternity-2.myshopify.com',
+      backendUrl: 'PASTE-YOUR-RAILWAY-URL-HERE',   // e.g. https://shrus-shopify-dashboard-production.up.railway.app
+      dashboardApiKey: ''                          // only needed if DASHBOARD_API_KEY is set on the backend
+    }
+    // Add Ikeym / Maya / Majorrangas here later once each store + backend is ready.
+  ],
+  refreshIntervalMs: 60000,
+  maxTableRows: 500
+};
+/* ========================================================================= */
+
+const STATUS_COLORS = { unfulfilled: 'wine', partial: 'gold', fulfilled: 'moss', paid: 'moss', pending: 'gold', refunded: 'wine' };
+const STATUS_LABELS = { unfulfilled: 'Unfulfilled', partial: 'Partial', fulfilled: 'Fulfilled', paid: 'Paid', pending: 'Pending', refunded: 'Refunded' };
+
+const store = CONFIG.stores[0];
+
+let state = {
+  range: 'today',
+  searchTerm: '',
+  fulfillmentFilter: 'all',
+  paymentFilter: 'all',
+  orders: [],
+  summary: null,
+  truncated: false,
+  lastFetchedAt: null,
+  loading: false
+};
+
+let refreshTimer = null;
+let statusTickTimer = null;
+let searchDebounce = null;
+
+function qs(sel){ return document.querySelector(sel); }
+
+function formatCurrency(amount, currency){
+  const value = parseFloat(amount) || 0;
+  try{
+    return new Intl.NumberFormat('en-IN', { style:'currency', currency: currency || 'INR', maximumFractionDigits: 0 }).format(value);
+  }catch(e){
+    return `${currency || 'INR'} ${value.toFixed(0)}`;
+  }
+}
+
+function formatLineTotal(amount, currency){
+  const value = parseFloat(amount) || 0;
+  try{
+    return new Intl.NumberFormat('en-IN', { style:'currency', currency: currency || 'INR', minimumFractionDigits: 2 }).format(value);
+  }catch(e){
+    return `${currency || 'INR'} ${value.toFixed(2)}`;
+  }
+}
+
+function formatDateTime(iso){
+  if(!iso) return '—';
+  try{
+    return new Date(iso).toLocaleString('en-IN', {
+      timeZone:'Asia/Kolkata', day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit'
+    });
+  }catch(e){ return iso; }
+}
+
+function timeAgoLabel(){
+  if(!state.lastFetchedAt) return 'Connecting…';
+  const seconds = Math.floor((Date.now() - state.lastFetchedAt) / 1000);
+  if(seconds < 10) return 'Updated just now';
+  if(seconds < 60) return `Updated ${seconds}s ago`;
+  const mins = Math.floor(seconds / 60);
+  return `Updated ${mins}m ago`;
+}
+
+function escapeHtml(str){
+  return String(str)
+    .replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+    .replaceAll('"','&quot;').replaceAll("'",'&#39;');
+}
+
+/* ---- ledger strip ---- */
+function renderLedger(){
+  const s = state.summary;
+  const el = qs('#ledger-strip');
+  if(!s){ el.innerHTML = ''; return; }
+
+  const items = [
+    { label:'Total orders', value: s.total, tone:'' },
+    { label:'Unfulfilled', value: s.unfulfilled, tone:'is-wine' },
+    { label:'Partial', value: s.partial, tone:'is-gold' },
+    { label:'Fulfilled', value: s.fulfilled, tone:'is-moss' },
+    { label:'Paid', value: s.paid, tone:'is-moss' },
+    { label:'Pending pay', value: s.pending, tone:'is-gold' },
+    { label:'Refunded', value: s.refunded, tone:'is-wine' },
+    { label:'Revenue', value: formatCurrency(s.totalRevenue, s.currency), tone:'' }
+  ];
+
+  el.innerHTML = items.map(item => `
+    <div class="ledger-item">
+      <span class="ledger-item__label">${item.label}</span>
+      <span class="ledger-item__value ${item.tone}">${item.value}</span>
+    </div>
+  `).join('');
+}
+
+/* ---- mix panels ---- */
+function renderMixPanel(barId, legendId, segments){
+  const total = segments.reduce((sum, seg) => sum + seg.count, 0);
+  const barEl = qs(barId);
+  const legendEl = qs(legendId);
+
+  if(total === 0){
+    barEl.innerHTML = `<div class="mix-bar__seg" style="width:100%; background:var(--surface-2);"></div>`;
+    legendEl.innerHTML = `<div class="mix-legend__row" style="color:var(--muted);">No orders in this range</div>`;
+    return;
+  }
+
+  barEl.innerHTML = segments.map(seg => {
+    const pct = (seg.count / total) * 100;
+    if(pct <= 0) return '';
+    return `<div class="mix-bar__seg" style="width:${pct}%; background:var(--${seg.tone});"></div>`;
+  }).join('');
+
+  legendEl.innerHTML = segments.map(seg => {
+    const pct = total ? Math.round((seg.count / total) * 100) : 0;
+    return `
+      <div class="mix-legend__row">
+        <span class="mix-legend__name"><span class="mix-legend__dot" style="background:var(--${seg.tone});"></span>${seg.label}</span>
+        <span>${seg.count} · ${pct}%</span>
+      </div>`;
+  }).join('');
+}
+
+function renderMixPanels(){
+  const s = state.summary;
+  if(!s) return;
+  renderMixPanel('#fulfillment-bar', '#fulfillment-legend', [
+    { label:'Unfulfilled', count: s.unfulfilled, tone:'wine' },
+    { label:'Partial', count: s.partial, tone:'gold' },
+    { label:'Fulfilled', count: s.fulfilled, tone:'moss' }
+  ]);
+  renderMixPanel('#payment-bar', '#payment-legend', [
+    { label:'Paid', count: s.paid, tone:'moss' },
+    { label:'Pending', count: s.pending, tone:'gold' },
+    { label:'Refunded', count: s.refunded, tone:'wine' }
+  ]);
+}
+
+/* ---- filtering + table ---- */
+function getFilteredOrders(){
+  const term = state.searchTerm.trim().toLowerCase();
+  return state.orders.filter(o => {
+    if(state.fulfillmentFilter !== 'all' && o.fulfillmentStatus !== state.fulfillmentFilter) return false;
+    if(state.paymentFilter !== 'all'){
+      const isRefunded = o.financialStatus === 'refunded' || o.financialStatus === 'partially_refunded';
+      const bucket = o.financialStatus === 'paid' ? 'paid' : (isRefunded ? 'refunded' : 'pending');
+      if(bucket !== state.paymentFilter) return false;
+    }
+    if(term){
+      const haystack = `${o.orderNumber} ${o.customerName}`.toLowerCase();
+      if(!haystack.includes(term)) return false;
+    }
+    return true;
+  });
+}
+
+function pillHtml(rawStatus, kind){
+  let bucket = rawStatus;
+  if(kind === 'payment'){
+    if(rawStatus === 'refunded' || rawStatus === 'partially_refunded') bucket = 'refunded';
+    else if(rawStatus === 'paid') bucket = 'paid';
+    else bucket = 'pending';
+  }
+  const tone = STATUS_COLORS[bucket] || 'gold';
+  const label = STATUS_LABELS[bucket] || rawStatus;
+  return `<span class="pill pill--${tone}">${escapeHtml(label)}</span>`;
+}
+
+function renderTable(){
+  const filtered = getFilteredOrders();
+  const tbody = qs('#orders-tbody');
+  const note = qs('#table-note');
+
+  if(filtered.length === 0){
+    tbody.innerHTML = `<tr class="empty-row"><td colspan="8">No orders match these filters for this range.</td></tr>`;
+    note.textContent = '';
+    return;
+  }
+
+  const rows = filtered.slice(0, CONFIG.maxTableRows);
+  tbody.innerHTML = rows.map(o => `
+    <tr>
+      <td>${escapeHtml(o.orderNumber)}</td>
+      <td>${formatDateTime(o.createdAt)}</td>
+      <td>${escapeHtml(o.customerName)}</td>
+      <td>${o.itemCount}</td>
+      <td>${formatLineTotal(o.totalPrice, o.currency)}</td>
+      <td>${pillHtml(o.financialStatus, 'payment')}</td>
+      <td>${pillHtml(o.fulfillmentStatus, 'fulfillment')}</td>
+      <td>${escapeHtml(o.channel)}</td>
+    </tr>
+  `).join('');
+
+  let noteText = `Showing ${rows.length} of ${filtered.length} matching orders.`;
+  if(filtered.length > CONFIG.maxTableRows) noteText += ' Narrow your filters or date range to see the rest.';
+  if(state.truncated) noteText += ' Note: this date range has more orders than the dashboard pulls in one go (capped for speed) — try a shorter range for the full picture.';
+  note.textContent = noteText;
+}
+
+function renderAll(){
+  renderLedger();
+  renderMixPanels();
+  renderTable();
+}
+
+/* ---- status line ---- */
+function renderStatus(isError){
+  qs('#status-dot').classList.toggle('is-error', !!isError);
+  qs('#status-text').textContent = isError ? 'Connection issue' : timeAgoLabel();
+}
+
+/* ---- fetch ---- */
+async function fetchOrders(){
+  if(state.loading) return;
+  state.loading = true;
+
+  const url = `${store.backendUrl.replace(/\/$/, '')}/api/orders?range=${state.range}`;
+  const headers = {};
+  if(store.dashboardApiKey) headers['x-dashboard-key'] = store.dashboardApiKey;
+
+  try{
+    const resp = await fetch(url, { headers });
+    if(!resp.ok){
+      const body = await resp.json().catch(() => ({}));
+      throw new Error(body.error || `Request failed (${resp.status})`);
+    }
+    const data = await resp.json();
+    state.orders = data.orders || [];
+    state.summary = data.summary || null;
+    state.truncated = !!data.truncated;
+    state.lastFetchedAt = Date.now();
+    qs('#error-banner').hidden = true;
+    renderAll();
+    renderStatus(false);
+  }catch(err){
+    const banner = qs('#error-banner');
+    banner.hidden = false;
+    banner.innerHTML = `<strong>Couldn't load live orders:</strong> ${escapeHtml(err.message)}`;
+    renderStatus(true);
+  }finally{
+    state.loading = false;
+  }
+}
+
+/* ---- events ---- */
+function setupEvents(){
+  qs('#range-tabs').addEventListener('click', (e) => {
+    const btn = e.target.closest('.range-tab');
+    if(!btn) return;
+    document.querySelectorAll('.range-tab').forEach(t => t.classList.remove('active'));
+    btn.classList.add('active');
+    state.range = btn.dataset.range;
+    fetchOrders();
+  });
+
+  qs('#search-input').addEventListener('input', (e) => {
+    clearTimeout(searchDebounce);
+    const value = e.target.value;
+    searchDebounce = setTimeout(() => { state.searchTerm = value; renderTable(); }, 150);
+  });
+
+  qs('#fulfillment-filter').addEventListener('change', (e) => {
+    state.fulfillmentFilter = e.target.value; renderTable();
+  });
+
+  qs('#payment-filter').addEventListener('change', (e) => {
+    state.paymentFilter = e.target.value; renderTable();
+  });
+
+  qs('#refresh-btn').addEventListener('click', fetchOrders);
+}
+
+/* ---- init ---- */
+function init(){
+  qs('#store-domain').textContent = store.domain;
+
+  const isConfigured = store.backendUrl && !store.backendUrl.includes('PASTE-YOUR-RAILWAY-URL-HERE');
+  if(!isConfigured){
+    qs('#setup-banner').hidden = false;
+    qs('#status-text').textContent = 'Not configured';
+    return;
+  }
+
+  setupEvents();
+  fetchOrders();
+  refreshTimer = setInterval(fetchOrders, CONFIG.refreshIntervalMs);
+  statusTickTimer = setInterval(() => renderStatus(false), 5000);
+}
+
+init();
+</script>
+</body>
+</html>
